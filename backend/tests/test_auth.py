@@ -1,6 +1,7 @@
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 
@@ -186,17 +187,20 @@ def test_logout_sends_state_and_logout_callback(
     client: TestClient,
     authentik_with_logout: None,
 ) -> None:
-    client.cookies.set(settings.auth_id_token_cookie_name, "id-token")
+    id_token = jwt.encode(
+        {"iss": "http://localhost:9000/application/o/book-club-api/"},
+        "test-secret-for-logout-tests-123456",
+        algorithm="HS256",
+    )
+    client.cookies.set(settings.auth_id_token_cookie_name, id_token)
 
     response = client.get("/api/v1/auth/logout", follow_redirects=False)
 
     assert response.status_code == 303
     location = response.headers["location"]
-    assert location.startswith(
-        "http://localhost:9000/application/o/book-club-api/end-session/?"
-    )
+    assert location.startswith("http://localhost:9000/application/o/book-club-api/end-session/?")
     query = parse_qs(urlsplit(location).query)
-    assert query["id_token_hint"] == ["id-token"]
+    assert query["id_token_hint"] == [id_token]
     assert query["post_logout_redirect_uri"] == [settings.auth_logout_callback_uri]
     assert query["state"][0]
 

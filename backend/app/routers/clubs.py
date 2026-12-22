@@ -62,6 +62,7 @@ def create_club(
     request: Request,
     response: Response,
     session: SessionDep,
+    _user: CurrentUser,
 ) -> Club:
     try:
         club = repository.create_club(session, payload)
