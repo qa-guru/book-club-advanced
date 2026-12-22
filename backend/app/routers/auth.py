@@ -151,8 +151,7 @@ async def callback(
         not code
         or not state
         or oidc_session is None
-        or time.time() - float(oidc_session.get("created_at", 0))
-        > settings.auth_state_ttl_seconds
+        or time.time() - float(oidc_session.get("created_at", 0)) > settings.auth_state_ttl_seconds
     ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -369,11 +368,7 @@ async def logout(request: Request) -> RedirectResponse:
 def logout_callback(request: Request, state: str | None = None) -> RedirectResponse:
     expected = request.session.pop(LOGOUT_STATE_KEY, None)
     request.session.clear()
-    if (
-        not state
-        or expected is None
-        or not secrets.compare_digest(state, str(expected))
-    ):
+    if not state or expected is None or not secrets.compare_digest(state, str(expected)):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Некорректный state выхода",

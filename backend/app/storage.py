@@ -42,8 +42,7 @@ def avatar_url(key: str | None) -> str | None:
     if not key:
         return None
     return (
-        f"{settings.s3_public_url.rstrip('/')}/"
-        f"{quote(settings.s3_bucket)}/{quote(key, safe='/')}"
+        f"{settings.s3_public_url.rstrip('/')}/{quote(settings.s3_bucket)}/{quote(key, safe='/')}"
     )
 
 

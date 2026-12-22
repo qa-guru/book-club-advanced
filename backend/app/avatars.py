@@ -64,4 +64,3 @@ def normalize_avatar(data: bytes) -> bytes:
         raise
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise InvalidAvatarError("Файл повреждён или не является изображением") from exc
-
