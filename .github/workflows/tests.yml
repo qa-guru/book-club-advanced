@@ -22,11 +22,25 @@ jobs:
       - name: Install deps
         run: poetry install
       - name: Run lint check
-        run: pre-commit run --all-files
+        run: poetry -C backend run pre-commit run --all-files
         working-directory: .
 
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: bookclub
+          POSTGRES_PASSWORD: bookclub
+          POSTGRES_DB: bookclub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bookclub -d bookclub_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v6
       - name: Install poetry
