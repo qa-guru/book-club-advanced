@@ -355,7 +355,7 @@ entries:
       client_secret: !Env [BOOK_CLUB_OIDC_CLIENT_SECRET, book-club-dev-secret]
       redirect_uris:
         - matching_mode: strict
-          url: http://localhost:8000/api/v1/auth/callback
+          url: !Env [BOOK_CLUB_AUTH_CALLBACK_URI, http://localhost:8000/api/v1/auth/callback]
           redirect_uri_type: authorization
         - matching_mode: strict
           url: !Env [BOOK_CLUB_AUTH_LOGOUT_CALLBACK_URI, http://localhost:8000/api/v1/auth/logout/callback]
