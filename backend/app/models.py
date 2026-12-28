@@ -144,6 +144,14 @@ class Club(SQLModel, table=True):
     telegram_chat_link: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     members_count: int = Field(default=0)
     member_names: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    creator_id: int | None = Field(
+        default=None,
+        sa_column=Column(
+            Integer,
+            ForeignKey("users.id", ondelete="SET NULL"),
+            nullable=True,
+        ),
+    )
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
         sa_column=Column(DateTime(timezone=True), nullable=False),

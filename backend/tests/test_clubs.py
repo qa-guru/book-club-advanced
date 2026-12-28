@@ -137,9 +137,20 @@ def test_get_unknown_club_returns_404(client: TestClient) -> None:
     assert response.status_code == 404
 
 
-def test_update_club(client: TestClient) -> None:
-    response = client.patch(
-        "/api/v1/clubs/iskusstvo-testirovaniya",
+OWNED_SLUG = "iskusstvo-testirovaniya-programm"
+
+
+def _create_owned_club(client: TestClient, **overrides) -> str:
+    response = client.post("/api/v1/clubs", json=make_club(**overrides))
+    assert response.status_code == 201
+    return response.json()["slug"]
+
+
+def test_update_club(empty_client: TestClient) -> None:
+    _create_owned_club(empty_client)
+
+    response = empty_client.patch(
+        f"/api/v1/clubs/{OWNED_SLUG}",
         json={"title": "Новое название", "telegram_chat_link": "https://t.me/+new"},
     )
 
@@ -147,42 +158,55 @@ def test_update_club(client: TestClient) -> None:
     body = response.json()
     assert body["title"] == "Новое название"
     assert body["telegram_chat_link"] == "https://t.me/+new"
-    assert body["slug"] == "iskusstvo-testirovaniya"
-    assert body["book_authors"] == "Гленфорд Майерс, Кори Сандлер, и Том Баджетт"
+    assert body["slug"] == OWNED_SLUG
+    assert body["book_authors"] == "Гленфорд Майерс"
 
 
-def test_update_can_clear_telegram_link(client: TestClient) -> None:
-    response = client.patch(
-        "/api/v1/clubs/iskusstvo-testirovaniya", json={"telegram_chat_link": None}
+def test_update_can_clear_telegram_link(empty_client: TestClient) -> None:
+    _create_owned_club(empty_client)
+    empty_client.patch(
+        f"/api/v1/clubs/{OWNED_SLUG}", json={"telegram_chat_link": "https://t.me/+new"}
     )
+
+    response = empty_client.patch(f"/api/v1/clubs/{OWNED_SLUG}", json={"telegram_chat_link": None})
 
     assert response.status_code == 200
     assert response.json()["telegram_chat_link"] is None
 
 
-def test_update_ignores_null_for_required_fields(client: TestClient) -> None:
-    response = client.patch("/api/v1/clubs/iskusstvo-testirovaniya", json={"title": None})
+def test_update_ignores_null_for_required_fields(empty_client: TestClient) -> None:
+    _create_owned_club(empty_client)
+
+    response = empty_client.patch(f"/api/v1/clubs/{OWNED_SLUG}", json={"title": None})
 
     assert response.status_code == 200
     assert response.json()["title"] == "Искусство тестирования программ"
 
 
-def test_update_with_unknown_category(client: TestClient) -> None:
-    response = client.patch(
-        "/api/v1/clubs/iskusstvo-testirovaniya", json={"categories": ["cooking"]}
-    )
+def test_update_with_unknown_category(empty_client: TestClient) -> None:
+    _create_owned_club(empty_client)
+
+    response = empty_client.patch(f"/api/v1/clubs/{OWNED_SLUG}", json={"categories": ["cooking"]})
 
     assert response.status_code == 422
 
 
-def test_update_to_duplicate_book_returns_conflict(client: TestClient) -> None:
-    response = client.patch(
-        "/api/v1/clubs/iskusstvo-testirovaniya",
+def test_update_to_duplicate_book_returns_conflict(empty_client: TestClient) -> None:
+    _create_owned_club(empty_client)
+    other_slug = _create_owned_club(
+        empty_client,
+        title="Ключевые процессы тестирования",
+        book_title="Ключевые процессы тестирования",
+        book_authors="Рекс Блэк",
+    )
+
+    response = empty_client.patch(
+        f"/api/v1/clubs/{OWNED_SLUG}",
         json={"book_title": "Ключевые процессы тестирования", "book_authors": "Рекс Блэк"},
     )
 
     assert response.status_code == 409
-    assert response.json()["detail"]["existing_slug"] == "kluchevye-processy-testirovaniya"
+    assert response.json()["detail"]["existing_slug"] == other_slug
 
 
 def test_update_unknown_club_returns_404(client: TestClient) -> None:
@@ -191,8 +215,50 @@ def test_update_unknown_club_returns_404(client: TestClient) -> None:
     assert response.status_code == 404
 
 
-def test_delete_club(client: TestClient) -> None:
-    assert client.delete("/api/v1/clubs/iskusstvo-testirovaniya").status_code == 204
+def test_update_seeded_club_forbidden(client: TestClient) -> None:
+    response = client.patch("/api/v1/clubs/iskusstvo-testirovaniya", json={"title": "Дефейс"})
 
-    assert client.get("/api/v1/clubs/iskusstvo-testirovaniya").status_code == 404
-    assert client.delete("/api/v1/clubs/iskusstvo-testirovaniya").status_code == 404
+    assert response.status_code == 403
+    assert client.get("/api/v1/clubs/iskusstvo-testirovaniya").json()["title"] == (
+        "Искусство тестирования программ"
+    )
+
+
+def test_delete_seeded_club_forbidden(client: TestClient) -> None:
+    assert client.delete("/api/v1/clubs/iskusstvo-testirovaniya").status_code == 403
+    assert client.get("/api/v1/clubs/iskusstvo-testirovaniya").status_code == 200
+
+
+def test_update_other_users_club_forbidden(
+    empty_client: TestClient, other_auth_headers: dict[str, str]
+) -> None:
+    _create_owned_club(empty_client)
+
+    response = empty_client.patch(
+        f"/api/v1/clubs/{OWNED_SLUG}", json={"title": "Дефейс"}, headers=other_auth_headers
+    )
+
+    assert response.status_code == 403
+    assert empty_client.get(f"/api/v1/clubs/{OWNED_SLUG}").json()["title"] == (
+        "Искусство тестирования программ"
+    )
+
+
+def test_delete_other_users_club_forbidden(
+    empty_client: TestClient, other_auth_headers: dict[str, str]
+) -> None:
+    _create_owned_club(empty_client)
+
+    response = empty_client.delete(f"/api/v1/clubs/{OWNED_SLUG}", headers=other_auth_headers)
+
+    assert response.status_code == 403
+    assert empty_client.get(f"/api/v1/clubs/{OWNED_SLUG}").status_code == 200
+
+
+def test_delete_club(empty_client: TestClient) -> None:
+    _create_owned_club(empty_client)
+
+    assert empty_client.delete(f"/api/v1/clubs/{OWNED_SLUG}").status_code == 204
+
+    assert empty_client.get(f"/api/v1/clubs/{OWNED_SLUG}").status_code == 404
+    assert empty_client.delete(f"/api/v1/clubs/{OWNED_SLUG}").status_code == 404

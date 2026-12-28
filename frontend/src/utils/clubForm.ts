@@ -6,6 +6,7 @@ export interface ClubFormValues {
   publication_year: string
   description: string
   telegram_chat_link: string
+  categories: string[]
 }
 
 export type ClubFormField = keyof ClubFormValues
@@ -75,8 +76,7 @@ export function validateClubForm(values: ClubFormValues): ClubFormErrors {
   }
 
   const link = values.telegram_chat_link.trim()
-  if (!link) errors.telegram_chat_link = 'Укажите ссылку на Telegram чат'
-  else if (!isHttpUrl(link)) {
+  if (link && !isHttpUrl(link)) {
     errors.telegram_chat_link = 'Ссылка должна начинаться с https://'
   }
 
@@ -90,12 +90,12 @@ export function toCreatePayload(values: ClubFormValues): ClubCreatePayload {
   return {
     title: bookTitle,
     club_type: 'book',
-    categories: [],
+    categories: [...values.categories],
     book_title: bookTitle,
     book_authors: values.book_authors.trim(),
     publication_year: Number(values.publication_year.trim()),
     description: values.description.trim(),
-    telegram_chat_link: normalizeUrl(link),
+    telegram_chat_link: link ? normalizeUrl(link) : null,
   }
 }
 
@@ -106,5 +106,6 @@ export function createEmptyClubForm(): ClubFormValues {
     publication_year: '',
     description: '',
     telegram_chat_link: '',
+    categories: [],
   }
 }

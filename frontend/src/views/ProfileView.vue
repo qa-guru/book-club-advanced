@@ -309,7 +309,11 @@ async function logout(): Promise<void> {
                     inputmode="email"
                     placeholder="you@example.com"
                     required
-                    :hint="values.email.trim() ? '' : 'Добавьте почту, чтобы входить по ссылке.'"
+                    :hint="
+                      values.email.trim()
+                        ? ''
+                        : 'Только для отображения — вход по ссылке привязан к почте, указанной при регистрации через email.'
+                    "
                     :error="errors.email"
                     testid="profile-email-input"
                     @update:model-value="clearError('email')"

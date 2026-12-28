@@ -16,6 +16,7 @@ function validValues(): ClubFormValues {
     publication_year: '2008',
     description: 'Читаем и обсуждаем практики написания кода.',
     telegram_chat_link: 'https://t.me/book_chat',
+    categories: ['testing'],
   }
 }
 
@@ -44,10 +45,10 @@ describe('validateClubForm', () => {
     ).toBeDefined()
   })
 
-  it('requires the telegram link', () => {
-    expect(validateClubForm({ ...validValues(), telegram_chat_link: '' }).telegram_chat_link).toBe(
-      'Укажите ссылку на Telegram чат',
-    )
+  it('accepts an empty telegram link', () => {
+    expect(
+      validateClubForm({ ...validValues(), telegram_chat_link: '' }).telegram_chat_link,
+    ).toBeUndefined()
   })
 
   it('rejects a malformed telegram link', () => {
@@ -89,7 +90,14 @@ describe('toCreatePayload', () => {
       book_authors: 'Роберт Мартин',
       publication_year: 2008,
       telegram_chat_link: 'https://t.me/chat',
+      categories: ['testing'],
     })
+  })
+
+  it('sends a null telegram link when empty', () => {
+    expect(
+      toCreatePayload({ ...validValues(), telegram_chat_link: '' }).telegram_chat_link,
+    ).toBeNull()
   })
 
   it('normalizes the telegram link', () => {
