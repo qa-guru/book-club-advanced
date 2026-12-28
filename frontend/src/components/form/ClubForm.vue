@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, shallowRef } from 'vue'
 import { ApiError } from '@/api/client'
 import { createClub } from '@/api/clubs'
 import FormField from '@/components/form/FormField.vue'
+import { useCategories } from '@/composables/useCategories'
 import {
   createEmptyClubForm,
   FIELD_ORDER,
@@ -16,6 +17,8 @@ import {
 
 const emit = defineEmits<{ success: [slug: string] }>()
 
+const { categories: availableCategories, load: loadCategories } = useCategories()
+
 const values = reactive(createEmptyClubForm())
 const errors = shallowRef<ClubFormErrors>({})
 const submitting = shallowRef(false)
@@ -26,8 +29,15 @@ const descriptionLength = computed(() => values.description.length)
 const descriptionLimit = LIMITS.description.toLocaleString('ru-RU')
 
 onMounted(() => {
+  void loadCategories()
   document.getElementById('field-book_title')?.focus()
 })
+
+function toggleCategory(slug: string): void {
+  const index = values.categories.indexOf(slug)
+  if (index >= 0) values.categories.splice(index, 1)
+  else values.categories.push(slug)
+}
 
 function describedBy(field: ClubFormField): string | undefined {
   return errors.value[field] ? `field-${field}-error` : undefined
@@ -200,12 +210,33 @@ async function onSubmit(): Promise<void> {
       </FormField>
 
       <FormField
+        id="field-categories"
+        label="Категории"
+        testid="categories"
+        hint="Необязательно — помогает найти клуб в каталоге."
+      >
+        <div class="club-form-chips" data-testid="categories-picker">
+          <button
+            v-for="category in availableCategories"
+            :key="category.slug"
+            type="button"
+            class="club-form-chip"
+            :class="{ 'club-form-chip--active': values.categories.includes(category.slug) }"
+            :aria-pressed="values.categories.includes(category.slug) ? 'true' : 'false'"
+            :data-testid="`category-toggle-${category.slug}`"
+            @click="toggleCategory(category.slug)"
+          >
+            {{ category.name }}
+          </button>
+        </div>
+      </FormField>
+
+      <FormField
         id="field-telegram_chat_link"
         label="Ссылка на Telegram чат"
         testid="telegram-link"
-        required
         :error="errors.telegram_chat_link"
-        hint="Появится кнопкой на странице клуба."
+        hint="Необязательно — появится кнопкой на странице клуба."
       >
         <input
           id="field-telegram_chat_link"
@@ -216,7 +247,6 @@ async function onSubmit(): Promise<void> {
           data-testid="telegram-link-input"
           autocomplete="off"
           placeholder="https://t.me/your_chat"
-          required
           :aria-invalid="errors.telegram_chat_link ? 'true' : 'false'"
           :aria-describedby="describedBy('telegram_chat_link')"
           @input="clearError('telegram_chat_link')"
@@ -250,6 +280,37 @@ async function onSubmit(): Promise<void> {
 
 .club-form :deep(.field) {
   gap: 8px;
+}
+
+.club-form-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.club-form-chip {
+  padding: 6px 14px;
+  border: 1px solid var(--color-stroke-subtle, #d5d8e0);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text, inherit);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.club-form-chip:hover {
+  border-color: var(--color-brand, #4a6cf7);
+}
+
+.club-form-chip--active {
+  background: var(--color-brand, #4a6cf7);
+  border-color: var(--color-brand, #4a6cf7);
+  color: #fff;
 }
 
 .form-banner {
