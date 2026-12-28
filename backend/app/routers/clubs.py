@@ -29,6 +29,13 @@ def _unknown_categories(exc: repository.UnknownCategoriesError) -> HTTPException
     )
 
 
+def _not_owner() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Редактировать и удалять клуб может только его создатель",
+    )
+
+
 @router.get("", response_model=Page[Club], summary="Список клубов")
 def list_clubs(
     session: SessionDep,
@@ -62,10 +69,10 @@ def create_club(
     request: Request,
     response: Response,
     session: SessionDep,
-    _user: CurrentUser,
+    user: CurrentUser,
 ) -> Club:
     try:
-        club = repository.create_club(session, payload)
+        club = repository.create_club(session, payload, user)
     except repository.UnknownCategoriesError as exc:
         raise _unknown_categories(exc) from None
     except repository.DuplicateClubError as exc:
@@ -100,11 +107,13 @@ def leave_club(slug: str, session: SessionDep, user: CurrentUser) -> Club:
 
 
 @router.patch("/{slug}", response_model=Club, summary="Обновить клуб")
-def update_club(slug: str, payload: ClubUpdate, session: SessionDep, _user: CurrentUser) -> Club:
+def update_club(slug: str, payload: ClubUpdate, session: SessionDep, user: CurrentUser) -> Club:
     try:
-        return repository.update_club(session, slug, payload)
+        return repository.update_club(session, slug, payload, user)
     except repository.ClubNotFoundError:
         raise _not_found(slug) from None
+    except repository.NotClubOwnerError:
+        raise _not_owner() from None
     except repository.UnknownCategoriesError as exc:
         raise _unknown_categories(exc) from None
     except repository.DuplicateClubError as exc:
@@ -117,8 +126,10 @@ def update_club(slug: str, payload: ClubUpdate, session: SessionDep, _user: Curr
     response_class=Response,
     summary="Удалить клуб",
 )
-def delete_club(slug: str, session: SessionDep, _user: CurrentUser) -> None:
+def delete_club(slug: str, session: SessionDep, user: CurrentUser) -> None:
     try:
-        repository.delete_club(session, slug)
+        repository.delete_club(session, slug, user)
     except repository.ClubNotFoundError:
         raise _not_found(slug) from None
+    except repository.NotClubOwnerError:
+        raise _not_owner() from None

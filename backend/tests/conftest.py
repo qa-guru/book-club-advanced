@@ -67,6 +67,20 @@ def auth_headers(test_user: User) -> dict[str, str]:
 
 
 @pytest.fixture
+def other_auth_headers(app_factory: tuple[Any, sessionmaker]) -> dict[str, str]:
+    _, testing_session = app_factory
+    with testing_session() as session:
+        other = repository.upsert_user(
+            session,
+            subject="other-subject",
+            email="other@example.com",
+            username="other",
+            name="Other User",
+        )
+        return {"Authorization": f"Bearer {create_access_token(other)}"}
+
+
+@pytest.fixture
 def client(
     app_factory: tuple[Any, sessionmaker],
     auth_headers: dict[str, str],

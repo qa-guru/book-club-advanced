@@ -41,6 +41,11 @@ class ReviewNotFoundError(Exception):
     pass
 
 
+class NotClubOwnerError(Exception):
+    def __init__(self, slug: str) -> None:
+        self.slug = slug
+
+
 def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=UTC)
@@ -282,7 +287,11 @@ def leave_club(session: Session, slug: str, user: models.User) -> schemas.Club:
     return _to_schema(club, is_member=False)
 
 
-def create_club(session: Session, payload: schemas.ClubCreate) -> schemas.Club:
+def create_club(
+    session: Session,
+    payload: schemas.ClubCreate,
+    user: models.User,
+) -> schemas.Club:
     categories = _resolve_categories(session, payload.categories)
     book_title = payload.book_title or payload.title
     _ensure_book_is_new(session, book_title, payload.book_authors)
@@ -298,6 +307,7 @@ def create_club(session: Session, payload: schemas.ClubCreate) -> schemas.Club:
         publication_year=payload.publication_year,
         description=payload.description,
         telegram_chat_link=str(payload.telegram_chat_link) if payload.telegram_chat_link else None,
+        creator_id=user.id,
         created_at=datetime.now(UTC),
         categories=categories,
     )
@@ -319,8 +329,20 @@ def create_club(session: Session, payload: schemas.ClubCreate) -> schemas.Club:
     return _to_schema(club)
 
 
-def update_club(session: Session, slug: str, payload: schemas.ClubUpdate) -> schemas.Club:
+def _ensure_club_owner(club: models.Club, user: models.User) -> None:
+    # У сидированных клубов создателя нет — их никто не редактирует и не удаляет.
+    if club.creator_id is None or club.creator_id != user.id:
+        raise NotClubOwnerError(club.slug)
+
+
+def update_club(
+    session: Session,
+    slug: str,
+    payload: schemas.ClubUpdate,
+    user: models.User,
+) -> schemas.Club:
     club = _get_model(session, slug)
+    _ensure_club_owner(club, user)
     data = payload.model_dump(exclude_unset=True)
     data = {
         field: value
@@ -362,8 +384,9 @@ def update_club(session: Session, slug: str, payload: schemas.ClubUpdate) -> sch
     return _to_schema(club)
 
 
-def delete_club(session: Session, slug: str) -> None:
+def delete_club(session: Session, slug: str, user: models.User) -> None:
     club = _get_model(session, slug)
+    _ensure_club_owner(club, user)
     club.categories.clear()
     session.delete(club)
     session.commit()
